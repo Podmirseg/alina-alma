@@ -62,6 +62,7 @@ html,body{margin:0;background:#FFFFFF}
 #alina-alma .aa-l{fill:none;stroke-width:1.6;stroke-linejoin:round}#alina-alma .aa-l-ph{stroke:var(--c-ph)}#alina-alma .aa-l-ec{stroke:var(--c-ec)}#alina-alma .aa-l-at{stroke:var(--c-at)}#alina-alma .aa-l-wt{stroke:var(--c-wt)}#alina-alma .aa-l-rh{stroke:var(--c-rh)}
 #alina-alma .aa-b-at{fill:var(--c-atb);opacity:.45}#alina-alma .aa-b-rh{fill:var(--c-rhb);opacity:.9}#alina-alma .aa-okb{fill:var(--ok);opacity:.22}
 #alina-alma .aa-ev{stroke:var(--acc);stroke-width:1.2;stroke-dasharray:3 3}#alina-alma .aa-evm{fill:var(--acc)}#alina-alma .aa-gap{fill:var(--grid);opacity:.35}
+#alina-alma .aa-cut{stroke:var(--ink);stroke-width:1.6;stroke-dasharray:14 4 2 4}#alina-alma svg .aa-cutl{font-size:13px}
 #alina-alma .aa-cross{stroke:var(--ink);stroke-width:1}#alina-alma .aa-dot{stroke:var(--bg);stroke-width:1.5}
 /* Befunde */
 #alina-alma .aa-finds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:2px solid var(--rule);margin-top:22px}
@@ -90,7 +91,7 @@ html,body{margin:0;background:#FFFFFF}
     <div class="aa-htext">
       <p class="aa-kick" id="aa-kick">Monitoring seit Inbetriebnahme</p>
       <h1>Die Nährlösung läuft stabil, die Luft schwankt stark.</h1>
-      <p class="aa-lede">Der pH lag seit dem Ende der Befüllung zu jeder Stunde im Zielbereich 5,5–6,5. Die Raumluft wird dagegen kälter: Beim Lüften stürzt sie regelmäßig ab, zuletzt bis auf <b id="aa-minAir"></b>.</p>
+      <p class="aa-lede">Im ersten Anbauzyklus (22.10.–10.12.) lag der pH zu jeder Stunde im Zielbereich 5,5–6,5. Am 10.12. wurde geerntet und neu gepflanzt, der zweite Zyklus läuft mit frischer Nährlösung. Die Raumluft wird dagegen kälter: Beim Lüften stürzt sie regelmäßig ab, zuletzt bis auf <b id="aa-minAir"></b>.</p>
       <div class="aa-kpis" id="aa-kpis"></div>
       <p class="aa-stamp" id="aa-stamp"></p>
     </div>
@@ -110,6 +111,7 @@ html,body{margin:0;background:#FFFFFF}
       <span><b style="background:var(--c-wt)"></b>Wasser</span>
       <span><b style="background:var(--acc)"></b>EC-Sprung (vermutl. Nachfüllen)</span>
       <span><b class="aa-box" style="background:var(--grid)"></b>keine Daten</span>
+      <span><b style="background:repeating-linear-gradient(90deg,var(--ink) 0 7px,transparent 7px 9px,var(--ink) 9px 10px,transparent 10px 12px)"></b>Ernte / neuer Zyklus</span>
     </div>
   </div>
   <div class="aa-read" id="aa-read" aria-live="polite"></div>
@@ -143,14 +145,20 @@ html,body{margin:0;background:#FFFFFF}
 </div></div>
 
 <script>
+/* Anbauzyklen: Ernte + Neubepflanzung von Hand eintragen (Ortszeit Wien, Stunde, ab der die neue Nährlösung misst) */
+const ZYKLEN=[{t:'2026-12-10T15:00:00+01:00',k:'Ernte & Neubepflanzung',kurz:'10.12.'}];
 fetch('data/data.json?v='+Date.now()).then(r=>r.json()).then(D=>{
 const T0=Date.parse(D.t0),H=36e5;
+const ZS=ZYKLEN.map((z,n)=>Object.assign({},z,{i:Math.round((Date.parse(z.t)-T0)/H),n:n+2}));
+const ZI=ZS.length?ZS[ZS.length-1].i:Infinity; /* Beginn des laufenden Zyklus */
+D.ev=D.ev.filter(e=>!ZS.some(z=>Math.abs(e.i-z.i)<=1)); /* Lösungswechsel ist kein Nachfüllen */
 const nf=(v,d)=>v==null?'–':v.toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmtT=(i,o)=>new Date(T0+i*H).toLocaleString('de-AT',Object.assign({timeZone:'Europe/Vienna'},o));
 const rows=D.rows.map(r=>({i:r[0],ph:r[1],ec:r[2],wt:r[3],at:r[4],atn:r[5],atx:r[6],rh:r[7],rhn:r[8],rhx:r[9]}));
 const byI=new Map(rows.map(r=>[r.i,r]));
 const last=rows[rows.length-1],I1=last.i,OP=72;
 const op=rows.filter(r=>r.i>=OP);
+const op1=op.filter(r=>r.i<(ZS.length?ZS[0].i:Infinity)); /* erster Zyklus */
 const mm=(k)=>{const v=op.map(r=>r[k]).filter(x=>x!=null);return[Math.min(...v),Math.max(...v)]};
 const lastOf=k=>{for(let j=rows.length-1;j>=0;j--)if(rows[j][k]!=null)return rows[j][k]};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -159,7 +167,7 @@ document.getElementById('aa-minAir').textContent=nf(minAir,1)+' °C';
 const stamp=fmtT(I1,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 document.getElementById('aa-stamp').textContent='Letzter Stundenwert: '+stamp+' · Spannweite seit 22.10. (nach Befüllung)';
 document.getElementById('aa-st2').textContent=stamp;
-document.getElementById('aa-kick').textContent='Monitoring seit Inbetriebnahme · '+fmtT(0,{day:'2-digit',month:'2-digit'})+'–'+fmtT(I1,{day:'2-digit',month:'2-digit',year:'numeric'});
+document.getElementById('aa-kick').textContent='Monitoring seit Inbetriebnahme · '+fmtT(0,{day:'2-digit',month:'2-digit'})+'–'+fmtT(I1,{day:'2-digit',month:'2-digit',year:'numeric'})+(ZS.length?' · Zyklus '+ZS[ZS.length-1].n+' seit '+ZS[ZS.length-1].kurz:'');
 
 /* KPI-Kacheln mit Tagesmittel-Sparkline */
 const days={};op.forEach(r=>{const d=Math.floor((r.i+12)/24);(days[d]=days[d]||[]).push(r)});
@@ -174,8 +182,8 @@ document.getElementById('aa-kpis').innerHTML=K.map(([k,l,u,d,c])=>{const[a,b]=k=
 
 /* Zeitschnitt */
 const P=[
- {t:'pH',dom:[5,7],tk:[5,5.5,6,6.5,7],d:1,h:1},
- {t:'EC  mS/cm',dom:[0.9,1.8],tk:[1,1.2,1.4,1.6,1.8],d:1,h:.9},
+ {t:'pH',dom:[5,7],tk:[5,5.5,6,6.5,7],d:1,h:1,k:'ph'},
+ {t:'EC  mS/cm',dom:[0.9,1.8],tk:[1,1.2,1.4,1.6,1.8],d:1,h:.9,k:'ec'},
  {t:'Temperatur  °C',dom:[0,27],tk:[0,5,10,15,20,25],d:0,h:1.35},
  {t:'Luftfeuchte  %',dom:[30,95],tk:[40,60,80],d:0,h:1}];
 const s=document.getElementById('aa-cs'),fig=document.getElementById('aa-chart'),rd=document.getElementById('aa-read');
@@ -187,6 +195,9 @@ function draw(){
  const W=fig.clientWidth,Hh=fig.clientHeight,narrow=W<520;
  const L=narrow?34:46,R=8,top=8,bot=26,gapP=14;
  const i0=span?I1-span:0,sel=rows.filter(r=>r.i>=i0);
+ /* Achsen weiten, wenn der neue Zyklus außerhalb liegt */
+ {const v=sel.filter(r=>r.i>=OP).map(r=>r.ph).filter(x=>x!=null),hi=Math.max(7,Math.ceil(Math.max(...v)*2)/2);P[0].dom=[5,hi];P[0].tk=[];for(let t=5;t<=hi+1e-9;t+=.5)P[0].tk.push(+t.toFixed(1))}
+ {const v=sel.filter(r=>r.i>=OP).map(r=>r.ec).filter(x=>x!=null),lo=Math.min(.9,Math.floor(Math.min(...v)*5)/5);P[1].dom=[lo,1.8];P[1].tk=[];const st=lo<.8?.4:.2;for(let t=1.8;t>=lo-1e-9;t-=st)P[1].tk.unshift(+t.toFixed(1))}
  const x=i=>L+(i-i0)/(I1-i0)*(W-L-R);
  const tot=P.reduce((a,p)=>a+p.h,0),avail=Hh-top-bot-gapP*(P.length-1);
  let yy=top,g='';
@@ -207,6 +218,9 @@ function draw(){
   g+=`<line class="aa-ax" x1="${L}" x2="${W-R}" y1="${yb}" y2="${yb}"/><text class="aa-pl" x="${L+6}" y="${yt+14}">${p.t}</text>`;
   yy=yb+gapP});
  D.ev.forEach(e=>{if(e.i>=i0)g+=`<line class="aa-ev" x1="${x(e.i)}" x2="${x(e.i)}" y1="${P[0].yt}" y2="${P[3].yb}"/>`});
+ ZS.forEach(z=>{if(z.i<i0)return;const X=x(z.i-.5),rt=X>W*.55;
+  g+=`<line class="aa-cut" x1="${X}" x2="${X}" y1="${P[0].yt-4}" y2="${P[3].yb}"/>`+
+  `<text class="aa-pl aa-cutl" x="${X+(rt?-6:6)}" y="${P[0].yt+30}" text-anchor="${rt?'end':'start'}">${narrow?'Zyklus '+z.n:z.k+' · Zyklus '+z.n+' ab '+z.kurz}</text>`});
  if(i0<OP&&!narrow)g+=`<text x="${(x(i0)+x(OP))/2}" y="${P[3].yb-6}" text-anchor="middle">Inbetriebnahme</text>`;
  ticks.forEach(i=>g+=`<text x="${x(i)}" y="${Hh-8}" text-anchor="middle">${fmtT(i,step<24?{day:'2-digit',month:'2-digit',hour:'2-digit'}:{day:'2-digit',month:'2-digit'})}</text>`);
  s.innerHTML=`<defs><pattern id="aa-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--grid)" stroke-width="2"/></pattern></defs>${g}<g id="aa-hov"></g>`;
@@ -230,10 +244,10 @@ const ro=new ResizeObserver(draw);ro.observe(fig);
 
 /* Befunde */
 const avg=(a,b,k)=>{const v=rows.filter(r=>r.i>=a&&r.i<b&&r[k]!=null).map(r=>r[k]);return v.reduce((s,x)=>s+x,0)/v.length};
-const phv=op.map(r=>r.ph).filter(x=>x!=null),inb=phv.filter(v=>v>=5.5&&v<=6.5).length/phv.length;
+const phv=op1.map(r=>r.ph).filter(x=>x!=null),inb=phv.filter(v=>v>=5.5&&v<=6.5).length/phv.length;
 const ecR=mm('ec'),rhR=mm('rhx');
 const F=[
- [nf(inb*100,0),'%','pH im Zielbereich',`Mittelwert ${nf(phv.reduce((a,b)=>a+b,0)/phv.length,2)}, Spanne ${nf(Math.min(...phv),2)}–${nf(Math.max(...phv),2)}. Die Dosierung hält den pH zuverlässig.`],
+ [nf(inb*100,0),'%',(ZS.length?'pH im Zielbereich, Zyklus 1':'pH im Zielbereich'),`Mittelwert ${nf(phv.reduce((a,b)=>a+b,0)/phv.length,2)}, Spanne ${nf(Math.min(...phv),2)}–${nf(Math.max(...phv),2)}. Die Dosierung hält den pH zuverlässig.`],
  [D.ev.length,'×','EC-Sprünge',`EC fällt sprunghaft, während der pH steigt. Das passt zu Wassernachfüllungen <span class="aa-m">(abgeleitet, nicht protokolliert)</span>. Danach dosiert der NIDO die EC in etwa 12 h zurück auf rund 1,5 mS/cm.`],
  [nf(avg(OP,240,'at')-avg(700,I1+1,'at'),1),'K','kühler als Ende Oktober',`Luft im Mittel ${nf(avg(OP,240,'at'),1)} → ${nf(avg(700,I1+1,'at'),1)} °C, Wasser ${nf(avg(OP,240,'wt'),1)} → ${nf(avg(700,I1+1,'wt'),1)} °C. Dazu ${D.vents} Kälteeinbrüche um mindestens 3 K, der tiefste auf ${nf(minAir,1)} °C.`],
  [nf(avg(480,700,'rh'),0),'%','Luftfeuchte Mitte November',`Von ${nf(avg(OP,240,'rh'),0)} % Ende Oktober auf ${nf(avg(480,700,'rh'),0)} % gestiegen, einzelne Spitzen bis ${nf(rhR[1],0)} %. Zuletzt wieder ${nf(avg(700,I1+1,'rh'),0)} %.`]];
@@ -253,9 +267,10 @@ const ro2=new ResizeObserver(drawP);ro2.observe(pf);
 
 /* Ereignistabelle */
 const E=[...D.ev.map(e=>({i:e.i,t:e.t,k:'EC-Sprung',c:'var(--acc)',d:`EC ${nf(e.a,2)} → ${nf(e.b,2)} · pH ${nf(e.pa,2)} → ${nf(e.pb,2)}`})),
- ...D.gaps.filter(g=>g.h>1).map(g=>({i:g.a,t:g.t,k:g.a<OP?'Datenlücke (Inbetriebnahme)':'Datenlücke',c:'var(--grid)',d:g.h+' h ohne Messwerte'}))].sort((a,b)=>a.i-b.i);
+ ...D.gaps.filter(g=>g.h>1).map(g=>({i:g.a,t:g.t,k:g.a<OP?'Datenlücke (Inbetriebnahme)':'Datenlücke',c:'var(--grid)',d:g.h+' h ohne Messwerte'})),
+ ...ZS.map(z=>{const a=byI.get(z.i-1)||{},b=byI.get(z.i)||{};return{i:z.i,t:fmtT(z.i,{day:'2-digit',month:'2-digit'})+' '+fmtT(z.i,{hour:'2-digit',minute:'2-digit'}),k:z.k+' – Zyklus '+z.n+', neue Nährlösung',c:'var(--ink)',d:`EC ${nf(a.ec,2)} → ${nf(b.ec,2)} · pH ${nf(a.ph,2)} → ${nf(b.ph,2)}`}})].sort((a,b)=>a.i-b.i);
 document.getElementById('aa-evt').innerHTML=E.map(e=>`<tr><td class="aa-t">${esc(e.t)}</td><td><span class="aa-tag" style="background:${e.c}"></span>${esc(e.k)}</td><td class="aa-num">${esc(e.d)}</td></tr>`).join('');
-document.getElementById('aa-method').textContent=`Methode: ${D.rows.length} Stundenwerte, gemittelt aus den Einzelmessungen der NIDO-API (Doppelte entfernt). Sensor-Nullwerte und Werte während Geräteausfällen wurden verworfen, ebenso pH-Werte außerhalb von 5,0–7,5 während der Befüllung (19.–21.10.). Die Befunde beziehen sich auf den Betrieb ab 22.10. EC-Sprünge und Kälteeinbrüche werden automatisch erkannt. Ihre Ursache (Nachfüllen, Lüften) ist abgeleitet und nicht protokolliert. Die Daten werden stündlich automatisch aus der NIDO-API aktualisiert.`;
+document.getElementById('aa-method').textContent=`Methode: ${D.rows.length} Stundenwerte, gemittelt aus den Einzelmessungen der NIDO-API (Doppelte entfernt). Sensor-Nullwerte und Werte während Geräteausfällen wurden verworfen, ebenso pH-Werte außerhalb von 5,0–7,5 während der Befüllung (19.–21.10.). Die Befunde beziehen sich auf den Betrieb ab 22.10., der pH-Befund auf den ersten Anbauzyklus bis zur Ernte am 10.12. Der Wechsel der Nährlösung bei der Neubepflanzung zählt nicht als EC-Sprung. EC-Sprünge und Kälteeinbrüche werden automatisch erkannt. Ihre Ursache (Nachfüllen, Lüften) ist abgeleitet und nicht protokolliert. Die Daten werden stündlich automatisch aus der NIDO-API aktualisiert.`;
 }).catch(e=>{document.getElementById('aa-stamp').textContent='Daten konnten nicht geladen werden.';console.error(e)});
 </script>
 </div>
